@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function LogoutMenu() {
   const router = useRouter();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -25,6 +27,31 @@ export default function LogoutMenu() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+
+    function closeOnOutsidePointer(event: PointerEvent) {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
+        setOpen(false);
+        setError("");
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setError("");
+        triggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
   async function signOut() {
     setLoading(true);
     setError("");
@@ -43,8 +70,8 @@ export default function LogoutMenu() {
   const identitySource = (identity.email || identity.displayName).split("@")[0];
   const initials = identitySource.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "U";
 
-  return <div className="profile-menu-wrap">
-    <button className="profile-avatar top-avatar" aria-label={`Signed in as ${identity.displayName}`} aria-expanded={open} onClick={() => { setOpen((value) => !value); setError(""); }}>{initials}</button>
+  return <div className="profile-menu-wrap" ref={menuRef}>
+    <button ref={triggerRef} className="profile-avatar top-avatar" aria-label={`Signed in as ${identity.displayName}`} aria-haspopup="menu" aria-expanded={open} onClick={() => { setOpen((value) => !value); setError(""); }}>{initials}</button>
     {open && <div className="profile-menu" role="menu">
       <span className="profile-menu-title">{identity.displayName}</span>
       {identity.email && identity.email !== identity.displayName && <span className="profile-menu-email">{identity.email}</span>}
